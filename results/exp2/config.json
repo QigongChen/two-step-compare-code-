@@ -1,0 +1,20 @@
+{
+  "dims": [
+    6,
+    7,
+    8
+  ],
+  "repeats": 30,
+  "seed": 20261205,
+  "CT": 1,
+  "CR": 10,
+  "DT_ms": 1,
+  "DR_ms": 10,
+  "p": 0.5,
+  "g": 1,
+  "r": 2,
+  "liu_variant": "source",
+  "sampler": "random protected edge",
+  "python": "3.9.7 (default, Sep 16 2021, 16:59:28) [MSC v.1916 64 bit (AMD64)]",
+  "networkx": "2.6.3"
+}

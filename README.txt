@@ -2,11 +2,13 @@
 python main.py cdr
 python main.py cdr --execute
 第一条只预览，第二条运行。默认每档10000次，可用 --repeats、--seed 和 --output 调整。
-在各自结构全部节点中无放回抽取 f=0..19 个故障，含目标。两步版本共享154节点样本，
-Chen 和 Zhang 共享19节点样本。Zhang 按档位 p=f/19，p1=p2=0.5，两个端点由先验确定。
-该先验匹配单节点概率，独立模型与固定数量抽样的联合分布不同。不同规模结构的故障密度不同。
+在各自结构全部节点中无放回抽取故障，含目标。两步版本共享154节点样本，f=0..154，
+Chen 和 Zhang 仅运行 f=0..19。可用 --workers 8 并行计算各档。
+Chen 和 Zhang 共享19节点样本。Zhang 固定 p=0.5，p1=p2=0.5，含两端在内各档均按症状诊断。
+算法不接收实际故障比例。相同故障数在不同规模结构中的故障密度不同。
 无修复版本第一阶段未判定直接计错，完整版本替换并只重测目标一次。
-output/cdr_s10/cdr_percent.csv 为百分数，counts.csv 的 CDR 是0到1的小数。
+output/cdr_s10_154_p05/cdr_percent.csv 为百分数，未运行处留空。counts.csv 的 CDR 是0到1的小数。
+twostep_no_repair.csv 单独列出无修复结果及百分数。
 errors=FP+FN+failed，failed_faulty 是 failed 的子集。每档 JSON 为汇总断点，不保存逐次样本。
 重复执行可复用完成档位。改变配置或源代码后请选择新目录。
 以下为原版命令说明，其抽样和先验设置不适用于 cdr 子命令。
