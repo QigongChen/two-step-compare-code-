@@ -39,3 +39,7 @@ The CDR experiment compares two-step diagnosis with and without repair, Chen (20
 See `output/cdr_s10_154_p05/cdr_percent.csv` for percentages and `counts.csv` for counts and fractions. Use twostep_no_repair.csv for the no-repair series. Add --workers 8 for parallel execution. Rerun the same command to resume. Use a new output directory when changing settings or code.
 
 For a quick check, run `python main.py cdr --repeats 10 --output output/smoke --execute`. See [README.txt](README.txt) for the Chinese guide and legacy experiment commands.
+
+### Guo 2025 extension
+
+[ELD-PMC methodology and reproduction](results/exp1/Experiment1-Guo/README.md) · [Origin project with Lin and Guo](results/exp1/Experiment1-Guo/Experiment1-Guo.opju). Run `python experiment1_guo.py` and `python experiment1_guo.py --conditional` separately. The S10 adaptation does not satisfy all path-neighborhood assumptions of the paper.
