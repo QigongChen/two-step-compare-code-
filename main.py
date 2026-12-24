@@ -426,13 +426,16 @@ def run(plan, structure, args, network):
 def main(argv=None):
     import sys
     argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == 'study':
+        from study import run as run_study
+        return run_study(argv[1:], StarNetwork, PMCEnvironment)
     if argv and argv[0] == 'exp2':
         from experiment2 import run as run_exp2
         return run_exp2(argv[1:], StarNetwork, PMCEnvironment)
     if argv and argv[0] == 'cdr':
         from experiment_cdr import run_cdr
         return run_cdr(argv[1:], StarNetwork, PMCEnvironment)
-    p = argparse.ArgumentParser(description=__doc__ + ' 实验一请用 main.py cdr --help')
+    p = argparse.ArgumentParser(description=__doc__ + ' 新版实验一和三请用 main.py study --help，旧版用 main.py cdr --help')
     p.add_argument('--algorithm', nargs='+', choices=ALGORITHMS, required=True)
     p.add_argument('--n', type=int, default=DEFAULT_N)
     p.add_argument('--t', type=int)

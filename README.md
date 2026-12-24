@@ -1,5 +1,18 @@
 # Two-step diagnosis on star graphs
 
+## 新版实验一和三
+
+运行 `python -m pip install -r requirements.txt` 安装依赖。用 `python main.py study` 预览，`python main.py study --execute` 正式运行。旧版 `cdr` 和实验二 `exp2` 仍可使用。
+
+- 实验 1.1 在每种结构内从 0 到全部节点逐档抽样。加 `--common` 可限制到共同数量范围。实验 1.2 从 0% 到 100% 每次增加 5%，四舍五入。默认 S8–S12，各档 10 个随机种子，每个 500 次。
+- 比较无修复版、完整两步法、Chen 和 Lin。两步法共享初始故障和症状，交替计时，未判定计错。Lin 只采用结构和算法，无全局条件筛选。虚线标出的条件界仅供参考。各结构内均匀无放回抽样，含目标，故障测试者等概率独立返回 0 或 1。
+- 仅统计诊断时间，排除构树、采样、测试、模拟修复重测回调及统计。每档预热四次。CDR 使用 95% Wilson 区间，平均微秒耗时使用 10000 次百分位 Bootstrap。
+- 实验三复用 S10 按数量抽样的两步法结果。修复率以试验次数为分母，正常节点修复比例以修复总数为分母，按替换前状态统计。无修复时后者记 NA。均使用 95% Wilson 区间。
+
+默认输出到 `output/study/`。summary.csv 含 CDR（0–1）、mean_us 及上下界，batches.csv 含各批种子和计数，repair_S10.csv 记录修复统计，PNG 为双子图。config.json 记录配置，levels/ 保存每档断点和逐次耗时。相同命令可续跑，更改配置或代码请换输出目录。
+
+仅运行实验三用 `python main.py study --mode repair --execute --output output/repair`。小样本检查用 `python main.py study --n 10 --batches 2 --trials 10 --bootstrap 100 --execute --output tmp/quick`。
+
 ## 已归档的实验结果
 
 | 实验 | 数据 | 图表 |
@@ -23,7 +36,7 @@
 
 随机打乱每轮调用顺序。DA_ms 只计诊断函数耗时，排除预建拓扑及结构、采样、症状生成、输入准备、模拟修复复测及评分。提取 B 和稀疏格式转换耗时单列为 prep_ms。按文档逐次累加，成本为 NT + 10 NR，总延迟为 (NT + 10 NR) ms + DA_ms，未模拟并行轮次。trials.csv 为明细，summary.csv 按维度和算法汇总，除 repairs 为修复总数及 median_DA_ms 为中位数外，开销字段均为均值。
 
-## 实验一
+## 旧版实验一
 
 Use Python 3.10+ and run from the repository root.
 
