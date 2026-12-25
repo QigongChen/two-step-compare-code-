@@ -16,20 +16,33 @@ class GuoTests(unittest.TestCase):
     def test_embedding(self):
         graph = self.tree.graph()
         self.assertTrue(nx.is_tree(graph))
-        self.assertEqual(len(graph), 2386)
+        self.assertEqual(len(graph), 514)
         for node in graph:
             self.assertEqual(set(graph[node]), set(self.star.neighbors(node)) & graph.nodes)
         seen = set()
         for x, paths in self.tree.branches:
             self.assertEqual(len(paths), 8)
             for path in paths:
-                self.assertEqual(len(path), 33)
+                self.assertEqual(len(path), 7)
                 self.assertFalse(seen.intersection(path))
                 seen.update(path)
 
+    def test_common_neighbor_limits(self):
+        from guo2025_local import check_neighbors, Tree
+        self.assertEqual(check_neighbors(self.tree, self.star.neighbors,
+                                         allow_fixed_starts=True), (252, 36))
+        with self.assertRaisesRegex(ValueError, 'common neighbor'):
+            build_star_structure(self.star, strict=True)
+        # The same external vertex touching an extension and another start is illegal.
+        example = Tree('r', (('x', (('a','b'),('c','d'))),))
+        for pair in ('bc','ad','bd'):
+            with self.assertRaisesRegex(ValueError, 'common neighbor'):
+                check_neighbors(example, lambda u: ['outside'] if u in pair else [],
+                                allow_fixed_starts=True)
+
     def test_algorithm_one(self):
         rng = np.random.default_rng(3)
-        outcomes = rng.random((200,2385)) < .01
+        outcomes = rng.random((200,513)) < .01
         outcomes[0,:] = False
         outcomes[1,:] = True
         outcomes[2,:] = False
@@ -54,7 +67,7 @@ class GuoTests(unittest.TestCase):
                     if z and parents[z-1] in faults:
                         paired.update((z,parents[z-1]))
                 self.assertEqual(paired,faults)
-                for y in [0,*range(1,len(idx),265)]:
+                for y in [0,*range(1,len(idx),57)]:
                     if y not in faults:
                         self.assertTrue(any(idx[z] not in faults for z in
                             self.star.neighbors(list(idx)[y])))

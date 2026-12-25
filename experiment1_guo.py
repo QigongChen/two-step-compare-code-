@@ -7,9 +7,13 @@ from main import StarNetwork
 import guo2025_local as guo
 
 
+PATH_NODES = guo.path_nodes(9)
+BRANCH_SIZE = 1 + 8*PATH_NODES
+
+
 def batch_predict(syndrome):
-    # Tree.tests stores each x->root followed by all 264 inward IS edges.
-    blocks = syndrome.reshape(len(syndrome), 9, 265)
+    # Tree.tests stores each x->root followed by all inward IS edges.
+    blocks = syndrome.reshape(len(syndrome), 9, BRANCH_SIZE)
     valid = ~blocks[:, :, 1:].any(axis=2)
     first = valid.argmax(axis=1)
     return ~valid.any(axis=1) | blocks[np.arange(len(blocks)), first, 0]
@@ -28,7 +32,7 @@ def clustered(rng, size, f, parents):
         if f % 2:
             branch = rng.integers(9, size=rows.size)
             path = rng.integers(8, size=rows.size)
-            start = 2+265*branch+33*path+rng.integers(31, size=rows.size)
+            start = 2+BRANCH_SIZE*branch+PATH_NODES*path+rng.integers(PATH_NODES-2, size=rows.size)
             state[rows[:,None], start[:,None]+np.arange(3)] = True
         for _ in range((f-3*(f%2))//2):
             pending = rows
@@ -40,8 +44,8 @@ def clustered(rng, size, f, parents):
                 state[pending[ok],b[ok]] = True
                 pending = pending[~ok]
         roots = state[rows,0]
-        xs = state[rows,1::265]
-        ys = state[rows,1:].reshape(-1,9,265)[:,:,1::33]
+        xs = state[rows,1::BRANCH_SIZE]
+        ys = state[rows,1:].reshape(-1,9,BRANCH_SIZE)[:,:,1::PATH_NODES]
         reject = (~roots & xs.all(axis=1)) | (roots & (~xs & ys.all(axis=2)).any(axis=1))
         rows = rows[reject]
         state[rows] = False
@@ -78,7 +82,7 @@ def run():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--repeats', type=int, default=10000)
     parser.add_argument('--seed', type=int, default=20261205)
-    parser.add_argument('--output', type=Path, default=Path('output/guo2025'))
+    parser.add_argument('--output', type=Path, default=Path('output/guo2025_L5'))
     parser.add_argument('--conditional', action='store_true')
     args = parser.parse_args()
     if args.repeats < 1:
@@ -96,7 +100,7 @@ def run():
         assert {w for w, k in hits.items() if k == 9} == {tree.root, *(x for x,_ in tree.branches)}
     file = 'guo_cond_counts.csv' if args.conditional else 'guo_counts.csv'
     with (args.output/file).open('w', newline='', encoding='utf-8-sig') as stream:
-        for f in range(227):
+        for f in range(201):
             if args.conditional and f == 1:
                 continue
             row = level(f, args.repeats, args.seed, parents, args.conditional)

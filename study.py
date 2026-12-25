@@ -12,12 +12,16 @@ from time import perf_counter_ns
 import numpy as np
 import networkx as nx
 import chen2025_onestep as chen
-import lin2013_local as lin
+import guo2025_local as guo
+import zhang2025_local as zhang
+from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
+from types import SimpleNamespace
 import twostep_local as two
 
 LABELS = {'twostep_no_repair': 'Two-step (no repair)', 'twostep': 'Two-step',
-          'chen': 'Chen (2025)', 'lin': 'Lin (2013)'}
-COLORS = dict(zip(LABELS, ['#e38418', '#1267aa', '#178562', '#9b4d98']))
+          'chen': 'Chen (2025)', 'zhang': 'Zhang (2025)', 'guo': 'Guo (2025)'}
+COLORS = dict(zip(LABELS, ['#e38418', '#1267aa', '#178562', '#9b4d98', '#b43942']))
 
 
 def wilson(k, n):
@@ -55,7 +59,7 @@ def structures(star):
     n, root = star.n, star.root
     return {'twostep': two.build_star_structure(n, root, star.neighbors),
             'chen': chen.build_star_structure(n, root),
-            'lin': lin.build_star_structure(n, root)}
+            'guo': guo.build_star_structure(star)}
 
 
 def paired(tree, env, reverse):
@@ -94,11 +98,48 @@ def paired(tree, env, reverse):
 def measure(method, tree, env, reverse):
     if method == 'twostep':
         return paired(tree, env, reverse)
-    diagnose = chen.diagnose if method == 'chen' else lin.diagnose
+    syndrome = env.syndrome
+    if method == 'chen':
+        # Both methods use exactly the same tree and syndrome.
+        predictions = {}
+        for m in (('zhang','chen') if reverse else ('chen','zhang')):
+            if m == 'zhang':
+                start = perf_counter_ns()
+                pred = zhang.diagnose(tree, syndrome, .5, .5, .5)
+            else:
+                start = perf_counter_ns()
+                pred = chen.diagnose(tree, syndrome)
+            elapsed = perf_counter_ns() - start
+            predictions[m] = pred, elapsed
+        return predictions, None
+    if method != 'guo':
+        raise ValueError(method)
     start = perf_counter_ns()
-    pred = diagnose(tree, env.syndrome)
+    pred = guo.diagnose(tree, syndrome)
     elapsed = perf_counter_ns() - start
     return {method: (pred, elapsed)}, None
+
+
+def guo_environment(tests):
+    # Generate the same PMC law on a large tree, updating only affected edges.
+    zeros = dict.fromkeys(tests, 0)
+    incoming = {}
+    outgoing = {}
+    for edge in tests:
+        u, v = edge
+        incoming.setdefault(v, []).append(edge)
+        outgoing[u] = edge
+
+    def sample(graph, edges, faults, rng):
+        syndrome = zeros.copy()
+        for v in faults:
+            for edge in incoming.get(v, ()):
+                syndrome[edge] = 1
+        for u in sorted(faults):
+            if u in outgoing:
+                syndrome[outgoing[u]] = rng.getrandbits(1)
+        return SimpleNamespace(syndrome=syndrome)
+    return sample
 
 
 def interval(row, key, values):
@@ -109,9 +150,11 @@ def interval(row, key, values):
 def level(args, mode, n, x, name, tree, environment):
     graph, tests = tree.graph(), tree.tests
     nodes = tuple(graph)
+    if name == "guo":
+        environment = guo_environment(tests)
     f = x if mode == 'count' else rounded(len(nodes), x)
     key = args.seed, mode, n, x, name
-    methods = list(LABELS)[:2] if name == 'twostep' else [name]
+    methods = {'twostep': ('twostep_no_repair','twostep'), 'chen': ('chen','zhang'), 'guo': ('guo',)}[name]
     times = {m: [] for m in methods}
     batches = []
     total = args.batches * args.trials
@@ -146,7 +189,7 @@ def level(args, mode, n, x, name, tree, environment):
     for m in methods:
         group = [b for b in batches if b['algorithm'] == m]
         row = dict(mode=mode, n=n, algorithm=m, x=x, size=len(nodes), f=f,
-                   actual_pct=100*f/len(nodes), bound=tree.diagnosability if m != 'twostep_no_repair' else 'NA',
+                   actual_pct=100*f/len(nodes), bound=tree.diagnosability if m in ('chen','twostep') else 'NA',
                    trials=total)
         for field in ('target_faulty', 'correct', 'repairs', 'healthy_repairs'):
             row[field] = sum(b[field] for b in group)
@@ -201,7 +244,7 @@ def plot(output, rows, repairs):
             bound = data[0]['bound']
             if mode == 'count' and bound != 'NA' and data[0]['x'] <= bound <= data[-1]['x']:
                 a.axvline(bound, color=COLORS[m], ls='--', lw=1)
-                label += f' (t={bound}' + (', conditional)' if m == 'lin' else ')')
+                label += f' (t={bound}' + (', conditional)' if m == 'guo' else ')')
             line(a,data,'x','cdr',label,COLORS[m],100)
             line(b,data,'x','mean_us',label,COLORS[m],1)
         a.legend(ncol=2, fontsize=9)
@@ -234,12 +277,29 @@ def jobs(args, network):
                 size = len(tree.graph())
                 end = min(size, stop if stop is not None else size,
                           args.max_fault if args.max_fault is not None else size)
+                if name == 'guo':
+                    end = min(end, 200)
                 for f in range(end+1):
                     yield 'count', n, f, name, tree
         if args.mode in ('all','ratio'):
             for name, tree in trees.items():
                 for pct in range(0,101,5):
                     yield 'ratio', n, pct, name, tree
+
+
+@lru_cache(maxsize=5)
+def worker_trees(n):
+    from main import StarNetwork
+    return structures(StarNetwork(n))
+
+
+def compute(job):
+    from main import PMCEnvironment
+    args, mode, n, x, name, path = job
+    data = level(args, mode, n, x, name, worker_trees(n)[name], PMCEnvironment)
+    tmp = path.with_suffix('.tmp')
+    tmp.write_text(json.dumps(data), encoding='utf8')
+    tmp.replace(path)
 
 
 def run(argv, network, environment):
@@ -252,14 +312,21 @@ def run(argv, network, environment):
     p.add_argument('--batches', type=int, default=10)
     p.add_argument('--trials', type=int, default=500, help='每个种子试验次数')
     p.add_argument('--bootstrap', type=int, default=10000)
-    p.add_argument('--output', type=Path, default=Path('output/study'))
+    p.add_argument('--output', type=Path, default=Path('output/study_2025_L5'))
     p.add_argument('--execute', action='store_true')
     p.add_argument('--no-plot', action='store_true')
+    p.add_argument('--workers', type=int, default=1)
+    p.add_argument('--strict-guo', action='store_true',
+                   help='连固定起点也禁止共享邻居。完整星图第二层存在必然冲突，将报告冲突并停止。')
     args = p.parse_args(argv)
-    if min(args.batches,args.trials,args.bootstrap) < 1 or (args.max_fault or 0) < 0:
+    if min(args.batches,args.trials,args.bootstrap,args.workers) < 1 or (args.max_fault or 0) < 0:
         p.error('重复次数须为正，故障数非负')
     if args.mode == 'repair' and (10 not in args.n or args.common):
         p.error('实验三仅适用于 S10，请勿使用 --common')
+    if args.mode != 'repair':
+        if args.strict_guo:
+            guo.build_star_structure(network(args.n[0]), strict=True)
+        print('Guo h=1, ceil(L/5): only fixed path starts may share neighbors. Uniform fault sampling.')
     tasks = list(jobs(args,network))
     print(f'{args.mode}: {len(tasks)} 个结构档位，每档 {args.batches} × {args.trials} 次，'
           f'Bootstrap {args.bootstrap} 次。输出 {args.output}')
@@ -270,11 +337,13 @@ def run(argv, network, environment):
     output.mkdir(parents=True, exist_ok=True)
     cache = output/'levels'
     config = {k:v for k,v in vars(args).items() if k not in ('output','execute','no_plot')}
-    config.update(python=sys.version, system=platform.platform(), numpy=np.__version__,
+    config.update(guo_path_nodes={str(n):guo.path_nodes(n-1) for n in args.n},
+                  guo_neighbors='fixed_start_pairs_only', fault_sampling='uniform_without_replacement_including_root',
+                  guo_h=1, guo_max_count=200, zhang_prior=0.5, python=sys.version, system=platform.platform(), numpy=np.__version__,
                   networkx=nx.__version__, source={
                       src.name:hashlib.sha256(src.read_bytes()).hexdigest()
                       for src in [Path(__file__), Path(__file__).with_name('main.py'),
-                                  Path(two.__file__),Path(chen.__file__),Path(lin.__file__)]})
+                                  Path(two.__file__),Path(chen.__file__),Path(zhang.__file__),Path(guo.__file__)]})
     manifest = output/'config.json'
     if manifest.exists():
         if json.loads(manifest.read_text(encoding='utf8')) != config:
@@ -284,6 +353,16 @@ def run(argv, network, environment):
     else:
         manifest.write_text(json.dumps(config, indent=2),encoding='utf8')
     cache.mkdir(exist_ok=True)
+    if args.workers > 1:
+        pending = []
+        for mode,n,x,name,tree in tasks:
+            path = cache/f'{mode}_{n}_{name}_{x}.json'
+            if not path.exists():
+                pending.append((args,mode,n,x,name,path))
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            for j,_ in enumerate(pool.map(compute, pending), 1):
+                if j % 20 == 0:
+                    print(f'Computed {j}/{len(pending)}',flush=True)
     rows, batches = [], []
     for i, (mode,n,x,name,tree) in enumerate(tasks,1):
         path = cache/f'{mode}_{n}_{name}_{x}.json'

@@ -4,12 +4,16 @@
 
 运行 `python -m pip install -r requirements.txt` 安装依赖。用 `python main.py study` 预览，`python main.py study --execute` 正式运行。旧版 `cdr` 和实验二 `exp2` 仍可使用。
 
-- 实验 1.1 在每种结构内从 0 到全部节点逐档抽样。加 `--common` 可限制到共同数量范围。实验 1.2 从 0% 到 100% 每次增加 5%，四舍五入。默认 S8–S12，各档 10 个随机种子，每个 500 次。
-- 比较无修复版、完整两步法、Chen 和 Lin。两步法共享初始故障和症状，交替计时，未判定计错。Lin 只采用结构和算法，无全局条件筛选。虚线标出的条件界仅供参考。各结构内均匀无放回抽样，含目标，故障测试者等概率独立返回 0 或 1。
+- S8–S12 各档 10 个随机种子，每个 500 次。实验 1.1 从 0 到各结构的节点总数，Guo 在每个维度只测 0–200。实验 1.2 从 0% 到 100% 每次增加 5%，按结构节点总数四舍五入，不受 200 限制。
+- 无修复和完整两步法共享初始样本，未判定计错。Chen 和 Zhang 也共享结构和症状，Zhang 使用固定 p=p1=p2=0.5。每对交替计时。各结构内均匀无放回抽样，含目标，故障测试者独立等概率返回 0 或 1。
+- Guo 沿用仓库 ELD-PMC 的 h=1 实现。度 d=n−1，M1=2(d−1)，L=2M1+1，每个分支含 d−1 条各 ceil(L/5) 个节点的路径（含起点）。S8 使用构树种子 1，其他维度使用 20261216。模拟一般随机故障，不强加额外故障条件，也不将条件界标为无条件保证。
+- 本次命令为 `python main.py study --workers 4 --execute --no-plot`。去掉 --no-plot 可使用已有断点绘图。运行时间受并行负载影响，需保持 workers 一致。
 - 仅统计诊断时间，排除构树、采样、测试、模拟修复重测回调及统计。每档预热四次。CDR 使用 95% Wilson 区间，平均微秒耗时使用 10000 次百分位 Bootstrap。
 - 实验三复用 S10 按数量抽样的两步法结果。修复率以试验次数为分母，正常节点修复比例以修复总数为分母，按替换前状态统计。无修复时后者记 NA。均使用 95% Wilson 区间。
 
-默认输出到 `output/study/`。summary.csv 含 CDR（0–1）、mean_us 及上下界，batches.csv 含各批种子和计数，repair_S10.csv 记录修复统计，PNG 为双子图。config.json 记录配置，levels/ 保存每档断点和逐次耗时。相同命令可续跑，更改配置或代码请换输出目录。
+构树后在原图检查所有路径。固定第二层起点因共同父节点和六元环必然共享部分邻居。星图适配版只允许起点之间已有的共享，任何涉及扩展节点的跨路径公共邻居均报错。用 `python main.py study --strict-guo` 检查原文零重叠条件，遇到冲突立即停止。该适配版不满足严格条件。故障仍在整个结构内均匀无放回抽取，不按邻接关系筛选。S8–S12 对应 218、345、514、731、1002 个节点。
+
+默认输出到 `output/study_2025_L5/`。summary.csv 含 CDR（0–1）、mean_us 及上下界，batches.csv 含各批种子和计数，repair_S10.csv 记录修复统计，PNG 为双子图。config.json 记录配置，levels/ 保存每档断点和逐次耗时。相同命令可续跑，更改配置或代码请换输出目录。
 
 仅运行实验三用 `python main.py study --mode repair --execute --output output/repair`。小样本检查用 `python main.py study --n 10 --batches 2 --trials 10 --bootstrap 100 --execute --output tmp/quick`。
 

@@ -63,3 +63,36 @@ class StudyTests(unittest.TestCase):
                 self.assertEqual(rows[0]['undecided'],8)
                 self.assertEqual(rows[1]['healthy_repairs'],healthy)
                 self.assertEqual(rows[1]['correct'],8)
+
+    def test_five_algorithms_and_guo_limits(self):
+        args = study.argparse.Namespace(n=list(range(8,13)),mode='all',common=False,max_fault=None)
+        tasks = list(study.jobs(args,main.StarNetwork))
+        self.assertEqual(len(tasks),2215)
+        self.assertEqual(set(study.LABELS),{'twostep_no_repair','twostep','chen','zhang','guo'})
+        for n in args.n:
+            star = main.StarNetwork(n)
+            jobs = [(m,x,t) for m,k,x,name,t in tasks if k==n and name=='guo']
+            self.assertEqual([x for m,x,t in jobs if m=='count'],list(range(201)))
+            self.assertEqual([x for m,x,t in jobs if m=='ratio'],list(range(0,101,5)))
+            tree = jobs[0][2]
+            graph = tree.graph()
+            d = n-1
+            self.assertEqual(len(graph),{8:218,9:345,10:514,11:731,12:1002}[n])
+            for u in graph:
+                self.assertEqual(set(graph[u]),set(star.neighbors(u)) & graph.nodes)
+            sample = study.guo_environment(tree.tests)
+            faults = set(list(graph)[::5])
+            env = sample(graph,tree.tests,faults,random.Random(1))
+            for u,v in tree.tests:
+                if u not in faults:
+                    self.assertEqual(env.syndrome[u,v],int(v in faults))
+
+    def test_shared_chen_zhang(self):
+        star = main.StarNetwork(8)
+        tree = study.structures(star)['chen']
+        env = main.PMCEnvironment(tree.graph(),tree.tests,{star.root},random.Random(1))
+        for reverse in (False,True):
+            with patch.object(study.zhang,'diagnose',wraps=study.zhang.diagnose) as fn:
+                out,_ = study.measure('chen',tree,env,reverse)
+                fn.assert_called_once_with(tree,env.syndrome,.5,.5,.5)
+                self.assertEqual(set(out),{'chen','zhang'})
