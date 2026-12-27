@@ -278,12 +278,12 @@ def jobs(args, network):
                 end = min(size, stop if stop is not None else size,
                           args.max_fault if args.max_fault is not None else size)
                 if name == 'guo':
-                    end = min(end, 200)
+                    end = min(end, len(trees['twostep'].graph()))
                 for f in range(end+1):
                     yield 'count', n, f, name, tree
         if args.mode in ('all','ratio'):
             for name, tree in trees.items():
-                for pct in range(0,101,5):
+                for pct in range(0,71,5):
                     yield 'ratio', n, pct, name, tree
 
 
@@ -312,7 +312,7 @@ def run(argv, network, environment):
     p.add_argument('--batches', type=int, default=10)
     p.add_argument('--trials', type=int, default=500, help='每个种子试验次数')
     p.add_argument('--bootstrap', type=int, default=10000)
-    p.add_argument('--output', type=Path, default=Path('output/study_2025_L5'))
+    p.add_argument('--output', type=Path, default=Path('output/study_L5_70'))
     p.add_argument('--execute', action='store_true')
     p.add_argument('--no-plot', action='store_true')
     p.add_argument('--workers', type=int, default=1)
@@ -339,7 +339,8 @@ def run(argv, network, environment):
     config = {k:v for k,v in vars(args).items() if k not in ('output','execute','no_plot')}
     config.update(guo_path_nodes={str(n):guo.path_nodes(n-1) for n in args.n},
                   guo_neighbors='fixed_start_pairs_only', fault_sampling='uniform_without_replacement_including_root',
-                  guo_h=1, guo_max_count=200, zhang_prior=0.5, python=sys.version, system=platform.platform(), numpy=np.__version__,
+                  guo_h=1, guo_max_count={str(n):len(tree.graph()) for mode,n,x,name,tree in tasks
+                                if name=='twostep' and x==0}, ratio_max_pct=70, zhang_prior=0.5, python=sys.version, system=platform.platform(), numpy=np.__version__,
                   networkx=nx.__version__, source={
                       src.name:hashlib.sha256(src.read_bytes()).hexdigest()
                       for src in [Path(__file__), Path(__file__).with_name('main.py'),

@@ -67,13 +67,13 @@ class StudyTests(unittest.TestCase):
     def test_five_algorithms_and_guo_limits(self):
         args = study.argparse.Namespace(n=list(range(8,13)),mode='all',common=False,max_fault=None)
         tasks = list(study.jobs(args,main.StarNetwork))
-        self.assertEqual(len(tasks),2215)
+        self.assertEqual(len(tasks),1915)
         self.assertEqual(set(study.LABELS),{'twostep_no_repair','twostep','chen','zhang','guo'})
         for n in args.n:
             star = main.StarNetwork(n)
             jobs = [(m,x,t) for m,k,x,name,t in tasks if k==n and name=='guo']
-            self.assertEqual([x for m,x,t in jobs if m=='count'],list(range(201)))
-            self.assertEqual([x for m,x,t in jobs if m=='ratio'],list(range(0,101,5)))
+            self.assertEqual([x for m,x,t in jobs if m=='count'],list(range(len(study.structures(star)["twostep"].graph())+1)))
+            self.assertEqual([x for m,x,t in jobs if m=='ratio'],list(range(0,71,5)))
             tree = jobs[0][2]
             graph = tree.graph()
             d = n-1

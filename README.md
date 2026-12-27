@@ -4,7 +4,7 @@
 
 运行 `python -m pip install -r requirements.txt` 安装依赖。用 `python main.py study` 预览，`python main.py study --execute` 正式运行。旧版 `cdr` 和实验二 `exp2` 仍可使用。
 
-- S8–S12 各档 10 个随机种子，每个 500 次。实验 1.1 从 0 到各结构的节点总数，Guo 在每个维度只测 0–200。实验 1.2 从 0% 到 100% 每次增加 5%，按结构节点总数四舍五入，不受 200 限制。
+- S8–S12 各档 10 个随机种子，每个 500 次。实验 1.1 从 0 到各结构的节点总数，Guo 上限取同维两步结构节点数（92、121、154、191、232）。实验 1.2 从 0% 到 70% 每次增加 5%，按各结构节点总数四舍五入。
 - 无修复和完整两步法共享初始样本，未判定计错。Chen 和 Zhang 也共享结构和症状，Zhang 使用固定 p=p1=p2=0.5。每对交替计时。各结构内均匀无放回抽样，含目标，故障测试者独立等概率返回 0 或 1。
 - Guo 沿用仓库 ELD-PMC 的 h=1 实现。度 d=n−1，M1=2(d−1)，L=2M1+1，每个分支含 d−1 条各 ceil(L/5) 个节点的路径（含起点）。S8 使用构树种子 1，其他维度使用 20261216。模拟一般随机故障，不强加额外故障条件，也不将条件界标为无条件保证。
 - 本次命令为 `python main.py study --workers 4 --execute --no-plot`。去掉 --no-plot 可使用已有断点绘图。运行时间受并行负载影响，需保持 workers 一致。
@@ -13,7 +13,7 @@
 
 构树后在原图检查所有路径。固定第二层起点因共同父节点和六元环必然共享部分邻居。星图适配版只允许起点之间已有的共享，任何涉及扩展节点的跨路径公共邻居均报错。用 `python main.py study --strict-guo` 检查原文零重叠条件，遇到冲突立即停止。该适配版不满足严格条件。故障仍在整个结构内均匀无放回抽取，不按邻接关系筛选。S8–S12 对应 218、345、514、731、1002 个节点。
 
-默认输出到 `output/study_2025_L5/`。summary.csv 含 CDR（0–1）、mean_us 及上下界，batches.csv 含各批种子和计数，repair_S10.csv 记录修复统计，PNG 为双子图。config.json 记录配置，levels/ 保存每档断点和逐次耗时。相同命令可续跑，更改配置或代码请换输出目录。
+默认输出到 `output/study_L5_70/`。summary.csv 含 CDR（0–1）、mean_us 及上下界，batches.csv 含各批种子和计数，repair_S10.csv 记录修复统计，PNG 为双子图。config.json 记录配置，levels/ 保存每档断点和逐次耗时。相同命令可续跑，更改配置或代码请换输出目录。
 
 仅运行实验三用 `python main.py study --mode repair --execute --output output/repair`。小样本检查用 `python main.py study --n 10 --batches 2 --trials 10 --bootstrap 100 --execute --output tmp/quick`。
 
